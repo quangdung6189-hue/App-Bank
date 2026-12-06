@@ -1,0 +1,1190 @@
+/* Lucian UX/UI Prompt Components · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/
+   Structural layout & motion only — all FinTrack Light/Dark color tokens live in apple-design.css. */
+
+@media (forced-colors: active) {
+  .spotlight-card, .panel-card, .sum-card, .jar-card, .bill-item, .btn, .modal-box {
+    border: 1px solid CanvasText !important;
+  }
+}
+
+.ux, .ux *, .ux *::before, .ux *::after { box-sizing: border-box; }
+.ux {
+  font-family: 'Be Vietnam Pro', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  color: var(--ux-ink);
+  -webkit-font-smoothing: antialiased;
+  letter-spacing: -0.01em;
+  -webkit-tap-highlight-color: transparent;
+  word-break: keep-all;
+  overflow-wrap: break-word;
+}
+
+:where(.ux) :is(button, input, textarea, select) { font: inherit; color: inherit; }
+:where(.ux) button { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--mint); outline-offset: 2px; }
+.ux :focus-visible { outline: 2px solid var(--ux-accent); outline-offset: 3px; }
+.ux [hidden] { display: none !important; }
+
+/* ==========================================================================
+   ENTERPRISE MOTION & SPOTLIGHT COMPONENT UTILITIES (GPU Compositor Safe)
+   ========================================================================== */
+.spotlight-card {
+  position: relative;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  transition: transform 0.22s var(--ux-ease), box-shadow 0.22s var(--ux-ease), border-color 0.2s ease;
+  overflow: hidden;
+}
+.spotlight-card::before {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  padding: 1px;
+  background: radial-gradient(300px circle at var(--mouse-x, -500px) var(--mouse-y, -500px), rgba(16, 185, 129, 0.32), rgba(245, 196, 105, 0.18) 45%, transparent 75%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  pointer-events: none;
+  opacity: var(--mouse-active, 0);
+  transition: opacity 0.25s ease;
+  z-index: 2;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .spotlight-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 12px 28px -10px var(--ux-shadow-strong), 0 0 0 1px rgba(16, 185, 129, 0.18);
+    border-color: var(--line-light);
+  }
+}
+
+/* Micro-interaction Feedback for All Buttons & Action items */
+@media (prefers-reduced-motion: no-preference) {
+  button:active, .btn:active, .qa-card:active, .nav-item:active, .auth-tab:active, .stk-chip:active {
+    transform: scale(0.975);
+    transition: transform 0.1s var(--ux-ease);
+  }
+}
+
+/* Enterprise Shimmer Beam for Primary CTAs (Compositor transform only) */
+.btn-shimmer {
+  position: relative;
+  overflow: hidden;
+}
+.btn-shimmer::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 55%;
+  height: 100%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.26), transparent);
+  transform: translateX(-220%) skewX(-20deg);
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .btn-shimmer::after {
+    transition: transform 0.6s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  .btn-shimmer:hover::after {
+    transform: translateX(320%) skewX(-20deg);
+  }
+}
+
+/* ==========================================================================
+   Lucian UX/UI Prompt #228 · Cursor-lit glowing card borders
+   MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#228
+   ========================================================================== */
+.u228 {
+  position: relative;
+  width: 100%;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text);
+  padding: 0;
+  --x: -500px;
+  --y: -500px;
+  --o: 0;
+}
+.u228-gd {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 16px;
+  width: 100%;
+}
+.u228-gd:has(> .u228-c:nth-child(3):last-child) {
+  grid-template-columns: repeat(3, 1fr);
+}
+@media (max-width: 1024px) {
+  .u228-gd,
+  .u228-gd:has(> .u228-c:nth-child(3):last-child) {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+@media (max-width: 640px) {
+  .u228-gd,
+  .u228-gd:has(> .u228-c:nth-child(3):last-child) {
+    grid-template-columns: 1fr;
+  }
+}
+.u228-c {
+  position: relative;
+  border-radius: var(--radius-lg, 20px);
+  padding: 0;
+  background: var(--card);
+  border: 1px solid var(--line);
+  box-shadow: var(--card-shadow);
+  transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .u228-c:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--card-shadow-hover);
+    border-color: var(--mint-border);
+  }
+}
+.u228-in {
+  position: relative;
+  height: 100%;
+  border-radius: inherit;
+  background: transparent;
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  overflow: hidden;
+}
+.u228-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.u228-ic {
+  width: 36px;
+  height: 36px;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  background: rgba(255, 255, 255, 0.06);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+  font-size: 18px;
+}
+.u228-in small {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ux-ink-2);
+}
+.u228-in b {
+  font-family: 'Space Grotesk', 'Be Vietnam Pro', sans-serif;
+  font-size: 25px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  margin-top: 2px;
+}
+.u228-in .sub-tag {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--ux-ink-3);
+  margin-top: auto;
+}
+
+/* ==========================================================================
+   Lucian UX/UI Prompt #097 · Donut that re-splits
+   MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#097
+   ========================================================================== */
+.u097 {
+  position: relative;
+  width: 100%;
+  border-radius: 22px;
+  background: var(--ux-surface);
+  box-shadow: 0 0 0 1px var(--ux-line);
+  color: var(--ux-ink);
+  padding: 22px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.u097-h {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.u097-h small {
+  display: block;
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--ux-ink-2);
+}
+.u097-h b {
+  display: block;
+  font-size: 18px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+.u097-dn {
+  position: relative;
+  width: 220px;
+  height: 220px;
+  margin: 10px auto;
+}
+.u097-dn svg {
+  width: 220px;
+  height: 220px;
+  overflow: visible;
+  transform: rotate(-90deg);
+}
+.u097-trk {
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.05);
+  stroke-width: 26;
+}
+.u097-sg {
+  fill: none;
+  stroke-width: 26;
+  pointer-events: stroke;
+  cursor: pointer;
+  transition: transform 0.45s var(--ux-spring), stroke-width 0.45s var(--ux-spring), opacity 0.25s;
+}
+.u097.has .u097-sg:not(.on) { opacity: 0.35; }
+.u097-sg.on { stroke-width: 34; }
+.u097-c {
+  position: absolute;
+  inset: 44px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  pointer-events: none;
+}
+.u097-c small {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ux-ink-2);
+}
+.u097-c b {
+  margin-top: 3px;
+  font-family: 'Space Grotesk', 'Be Vietnam Pro', sans-serif;
+  font-size: 21px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+  color: var(--ux-ink);
+}
+.u097-c span {
+  margin-top: 3px;
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--ux-mint);
+  font-variant-numeric: tabular-nums;
+}
+.u097-c.sw > * { animation: u097-sw 0.32s var(--ux-ease); }
+@keyframes u097-sw { from { opacity: 0; transform: translateY(6px); } }
+
+.u097-lg {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 6px;
+}
+@media (max-width: 520px) {
+  .u097-lg { grid-template-columns: 1fr; }
+}
+.u097-it {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 42px;
+  padding: 0 12px;
+  border: 1px solid var(--ux-line);
+  border-radius: 12px;
+  background: var(--ux-surface-2);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ux-ink);
+  text-align: left;
+  transition: background-color 0.2s, border-color 0.2s, opacity 0.25s, transform 0.3s var(--ux-spring);
+}
+.u097-it:hover, .u097-it.on {
+  background: var(--ux-surface-3);
+  border-color: rgba(255, 255, 255, 0.2);
+}
+.u097-it:active { transform: scale(0.97); }
+.u097-it i {
+  width: 12px;
+  height: 12px;
+  flex: none;
+  border-radius: 4px;
+  background: var(--c);
+  box-shadow: inset 0 0 0 2px var(--c);
+  transition: background-color 0.25s;
+}
+.u097-it span {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.u097-it small {
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ux-ink-2);
+  font-variant-numeric: tabular-nums;
+}
+.u097-it[aria-pressed="false"] { opacity: 0.45; }
+.u097-it[aria-pressed="false"] i { background: transparent; }
+.u097-it[aria-pressed="false"] span { text-decoration: line-through; }
+
+/* ==========================================================================
+   Lucian UX/UI Prompt #095 · Bank Cashflow Bar Chart with Dynamic Tooltip
+   MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#095
+   ========================================================================== */
+.u095 {
+  position: relative;
+  width: 100%;
+  border-radius: var(--radius-lg, 20px);
+  background: var(--card);
+  border: 1px solid var(--line);
+  box-shadow: var(--card-shadow);
+  color: var(--text);
+  padding: 22px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  overflow: hidden;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+.u095:hover {
+  border-color: var(--mint-border);
+  box-shadow: var(--card-shadow-hover);
+}
+.u095-h {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.u095-top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.u095-lab {
+  font-size: 11.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--ux-ink-2);
+}
+.u095-dl {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--ux-mint);
+  display: inline-flex;
+  align-items: center;
+  background: rgba(0, 209, 143, 0.1);
+  border: 1px solid rgba(0, 209, 143, 0.25);
+  padding: 2px 8px;
+  border-radius: 99px;
+  transition: all 0.2s;
+}
+.u095-dl.dn {
+  color: var(--ux-danger);
+  background: rgba(255, 92, 92, 0.1);
+  border-color: rgba(255, 92, 92, 0.25);
+}
+.u095-v > b {
+  font-family: 'Space Grotesk', 'Be Vietnam Pro', sans-serif;
+  font-size: 28px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+  margin-top: 4px;
+  display: block;
+  color: var(--ux-ink);
+  line-height: 1.15;
+}
+.u095-seg {
+  display: flex;
+  background: var(--ux-surface-2);
+  border: 1px solid var(--ux-line);
+  padding: 3px;
+  border-radius: 12px;
+  position: relative;
+}
+.u095-seg button {
+  padding: 6px 14px;
+  border-radius: 9px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ux-ink-2);
+  transition: all 0.2s;
+  background: none;
+  border: none;
+}
+.u095-seg button[aria-pressed="true"] {
+  background: var(--ux-surface-3);
+  color: var(--ux-mint);
+  border: 1px solid rgba(0, 209, 143, 0.3);
+  box-shadow: 0 2px 8px -2px rgba(0, 209, 143, 0.3);
+}
+
+.u095-ch {
+  position: relative;
+  height: 210px;
+  width: 100%;
+  margin-top: 10px;
+}
+.u095-grid {
+  position: absolute;
+  inset: 0 0 28px 0;
+  pointer-events: none;
+}
+.u095-gl {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 1px;
+  border-top: 1px dashed rgba(255, 255, 255, 0.07);
+}
+.u095-gl:last-child {
+  border-top-style: solid;
+  border-color: rgba(255, 255, 255, 0.12);
+}
+.u095-gl span {
+  position: absolute;
+  right: 0;
+  top: -9px;
+  font-size: 10.5px;
+  font-weight: 600;
+  font-family: 'Space Grotesk', sans-serif;
+  color: var(--ux-ink-3);
+  background: var(--ux-surface);
+  padding: 0 4px;
+}
+
+.u095-avg {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(28px + var(--a, 0) * (100% - 28px));
+  height: 0;
+  border-top: 1.5px dashed rgba(232, 197, 124, 0.7);
+  pointer-events: none;
+  transition: bottom 0.6s var(--ux-spring);
+  z-index: 2;
+}
+.u095-avg span {
+  position: absolute;
+  left: 8px;
+  top: -10px;
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  color: var(--ux-accent-ink);
+  background: linear-gradient(135deg, var(--ux-accent-2), #B89647);
+  padding: 2px 7px;
+  border-radius: 6px;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4);
+}
+
+.u095-bars {
+  position: absolute;
+  inset: 0 38px 0 0;
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+}
+.u095-b {
+  flex: 1;
+  position: relative;
+  background: none;
+  border: none;
+  padding: 0 0 28px 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  align-items: center;
+  cursor: pointer;
+  transition: opacity 0.25s, transform 0.25s var(--ux-spring);
+}
+.u095.has .u095-b:not(.on) {
+  opacity: 0.38;
+}
+.u095-b.on {
+  opacity: 1;
+  transform: translateY(-3px);
+}
+.u095-col-track {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 5px;
+  width: 100%;
+  height: 100%;
+  padding: 0 4px;
+}
+.u095-bar {
+  flex: 1;
+  max-width: 15px;
+  height: calc(var(--h, 0) * 100%);
+  min-height: 0;
+  border-radius: 6px 6px 2px 2px;
+  position: relative;
+  transition: height 0.65s var(--ux-spring), box-shadow 0.25s, filter 0.25s;
+  transition-delay: calc(var(--d, 0) * 35ms), 0s, 0s;
+}
+.u095-bar-in {
+  background: linear-gradient(180deg, #10B981 0%, #34D399 100%);
+}
+.u095-bar-out {
+  background: linear-gradient(180deg, #F43F5E 0%, #FB7185 100%);
+}
+.u095-b.on .u095-bar-in {
+  background: linear-gradient(180deg, #059669 0%, #10B981 100%);
+  box-shadow: 0 4px 14px rgba(16, 185, 129, 0.4);
+}
+.u095-b.on .u095-bar-out {
+  background: linear-gradient(180deg, #E11D48 0%, #F43F5E 100%);
+  box-shadow: 0 4px 14px rgba(244, 63, 94, 0.4);
+}
+.u095-b.pin {
+  outline: 2px solid var(--ux-gold);
+  outline-offset: 2px;
+  border-radius: 8px;
+}
+.u095-b em {
+  position: absolute;
+  bottom: 4px;
+  font-style: normal;
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--ux-ink-3);
+  transition: color 0.2s, font-weight 0.2s;
+  pointer-events: none;
+}
+.u095-b.on em {
+  color: var(--ux-ink);
+  font-weight: 800;
+}
+
+/* Tooltip */
+.u095-tip {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform: translate3d(var(--tx, 0), var(--ty, 0), 0);
+  background: rgba(11, 17, 30, 0.94);
+  backdrop-filter: blur(14px);
+  border: 1px solid rgba(0, 209, 143, 0.4);
+  box-shadow: 0 16px 38px -8px rgba(0, 0, 0, 0.9);
+  border-radius: 12px;
+  padding: 10px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.2s ease, transform 0.12s ease-out;
+  z-index: 10;
+  min-width: 190px;
+  will-change: transform;
+}
+.u095.has .u095-tip { opacity: 1; }
+.u095-tip-title {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ux-ink);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  padding-bottom: 4px;
+  margin-bottom: 2px;
+}
+.u095-tip-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 11.5px;
+  gap: 12px;
+}
+.u095-tip-row.in { color: var(--ux-mint); font-weight: 600; font-family: 'Space Grotesk', sans-serif; }
+.u095-tip-row.out { color: var(--ux-gold); font-weight: 600; font-family: 'Space Grotesk', sans-serif; }
+.u095-tip-row.net {
+  font-size: 11.5px;
+  font-weight: 700;
+  padding-top: 4px;
+  border-top: 1px dashed rgba(255, 255, 255, 0.08);
+}
+.u095-tip-row.net.pos { color: var(--ux-mint); }
+.u095-tip-row.net.neg { color: var(--ux-danger); }
+
+/* Legend Strip */
+.u095-legend-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  font-size: 12px;
+  color: var(--ux-ink-2);
+  padding-top: 10px;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+  flex-wrap: wrap;
+}
+.u095-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.u095-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  flex: none;
+}
+.u095-dot.mint { background: var(--ux-mint); box-shadow: 0 0 6px rgba(0, 209, 143, 0.5); }
+.u095-dot.gold { background: var(--ux-gold); box-shadow: 0 0 6px rgba(232, 197, 124, 0.5); }
+.u095-legend-hint {
+  font-size: 11px;
+  color: var(--ux-ink-3);
+  font-style: italic;
+  margin-left: auto;
+}
+
+/* Empty Chart Overlay — Full coverage inside chart box without colliding with bottom axis labels */
+.u095-empty-overlay {
+  position: absolute;
+  inset: 0 -38px 0 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: var(--surface-muted);
+  border-radius: 14px;
+  border: 1px dashed var(--line-light);
+  text-align: center;
+  padding: 20px;
+  z-index: 6;
+}
+.u095-empty-overlay > svg {
+  width: 30px;
+  height: 30px;
+  stroke: var(--mint);
+  margin-bottom: 8px;
+  opacity: 0.9;
+}
+.u095-empty-title {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--ux-ink);
+  margin-bottom: 4px;
+}
+.u095-empty-desc {
+  font-size: 11.5px;
+  color: var(--ux-ink-2);
+  max-width: 320px;
+  line-height: 1.45;
+  margin-bottom: 12px;
+}
+
+/* ==========================================================================
+   Lucian UX/UI Prompt #052 · Flip-around 3D membership card
+   MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#052
+   ========================================================================== */
+.u052 {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  perspective: 1200px;
+  --ry: 0deg;
+  --sh: 50%;
+  --tilt: 0deg;
+  width: 100%;
+}
+.u052-card {
+  position: relative;
+  width: 100%;
+  max-width: 360px;
+  height: 220px;
+  border: 0;
+  padding: 0;
+  background: none;
+  border-radius: 20px;
+  transform-style: preserve-3d;
+  transform: rotateX(var(--tilt)) rotateY(var(--ry));
+  transition: transform 0.75s var(--ux-spring);
+  cursor: grab;
+  touch-action: pan-y;
+  color: #fff;
+  text-align: left;
+}
+.u052-card.drag { transition: none; cursor: grabbing; }
+.u052-card:focus-visible { outline: none; }
+.u052-card:focus-visible .u052-f { box-shadow: 0 0 0 3px var(--ux-accent), 0 26px 50px -20px rgba(0, 0, 0, 0.9); }
+.u052-f {
+  position: absolute;
+  inset: 0;
+  border-radius: 20px;
+  overflow: hidden;
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
+  box-shadow: 0 26px 50px -20px rgba(0, 0, 0, 0.9);
+  transition: filter 0.6s;
+  border: 1px solid rgba(232, 197, 124, 0.4);
+}
+.u052-front {
+  background: linear-gradient(135deg, #1A2234 0%, #0D1628 45%, #052019 100%);
+}
+.u052-front::before {
+  content: "";
+  position: absolute;
+  inset: -40%;
+  background: linear-gradient(115deg, transparent 35%, rgba(232, 197, 124, 0.3) 45%, rgba(0, 209, 143, 0.35) 52%, rgba(155, 140, 255, 0.25) 58%, transparent 68%);
+  transform: translateX(calc(var(--sh) - 50%));
+  mix-blend-mode: screen;
+  transition: transform 0.75s var(--ux-spring);
+}
+.u052-card.drag .u052-front::before { transition: none; }
+.u052-front::after {
+  content: "";
+  position: absolute;
+  width: 280px;
+  height: 280px;
+  right: -90px;
+  bottom: -140px;
+  border-radius: 50%;
+  border: 32px solid rgba(255, 255, 255, 0.05);
+}
+.u052-chip {
+  position: absolute;
+  left: 22px;
+  top: 68px;
+  width: 44px;
+  height: 32px;
+  border-radius: 7px;
+  background: linear-gradient(135deg, #E8C57C, #9B7C3A);
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.25);
+}
+.u052-chip::before {
+  content: "";
+  position: absolute;
+  inset: 7px 0;
+  border-top: 1px solid rgba(0, 0, 0, 0.2);
+  border-bottom: 1px solid rgba(0, 0, 0, 0.2);
+}
+.u052-brand {
+  position: absolute;
+  left: 22px;
+  top: 22px;
+  font-size: 17px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--ux-gold);
+}
+.u052-tier {
+  position: absolute;
+  right: 20px;
+  top: 22px;
+  height: 24px;
+  padding: 0 10px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  background: rgba(232, 197, 124, 0.18);
+  border: 1px solid rgba(232, 197, 124, 0.35);
+  color: var(--ux-gold);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+}
+.u052-num {
+  position: absolute;
+  left: 22px;
+  bottom: 48px;
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  font-variant-numeric: tabular-nums;
+  color: #fff;
+}
+.u052-name {
+  position: absolute;
+  left: 22px;
+  bottom: 20px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  opacity: 0.85;
+}
+.u052-exp {
+  position: absolute;
+  right: 20px;
+  bottom: 20px;
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: 12px;
+  font-weight: 700;
+  opacity: 0.85;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Card Back */
+.u052-back {
+  transform: rotateY(180deg);
+  background: linear-gradient(160deg, #0B111E, #141B2D);
+}
+.u052-strip {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 24px;
+  height: 40px;
+  background: #04060C;
+}
+.u052-cvc {
+  position: absolute;
+  left: 22px;
+  right: 22px;
+  top: 80px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.u052-cvc i {
+  flex: 1;
+  height: 32px;
+  border-radius: 6px;
+  background: repeating-linear-gradient(-45deg, #1A2234 0 6px, #101828 6px 12px);
+  border: 1px solid var(--ux-line);
+}
+.u052-cvc b {
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 6px;
+  display: grid;
+  place-items: center;
+  background: #fff;
+  color: #04060C;
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+}
+.u052-perk {
+  position: absolute;
+  left: 22px;
+  right: 22px;
+  bottom: 18px;
+  display: flex;
+  gap: 8px;
+}
+.u052-perk span {
+  flex: 1;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--ux-line);
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1.35;
+  color: rgba(255, 255, 255, 0.7);
+}
+.u052-perk b {
+  display: block;
+  font-size: 12.5px;
+  color: var(--ux-mint);
+}
+.u052-lock {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: rgba(4, 6, 12, 0.6);
+  backdrop-filter: blur(4px);
+  opacity: 0;
+  transition: opacity 0.4s;
+  pointer-events: none;
+}
+.u052-lock svg {
+  width: 48px;
+  height: 48px;
+  fill: none;
+  stroke: var(--ux-gold);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transform: scale(0.6);
+  transition: transform 0.5s var(--ux-spring);
+}
+.u052.is-locked .u052-f { filter: grayscale(0.8) brightness(0.75); }
+.u052.is-locked .u052-lock { opacity: 1; }
+.u052.is-locked .u052-lock svg { transform: none; }
+
+.u052-bar {
+  display: flex;
+  gap: 10px;
+  margin-top: 4px;
+}
+.u052-b {
+  height: 38px;
+  padding: 0 16px;
+  border: 1px solid var(--ux-line);
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  background: var(--ux-surface-2);
+  color: var(--ux-ink);
+  font-size: 13px;
+  font-weight: 600;
+  transition: transform 0.35s var(--ux-spring), background-color 0.25s, border-color 0.25s, color 0.25s;
+}
+.u052-b:hover {
+  background: var(--ux-surface-3);
+  border-color: rgba(255, 255, 255, 0.2);
+}
+.u052-b:active { transform: scale(0.95); }
+.u052-b svg {
+  width: 15px;
+  height: 15px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.u052-b[aria-pressed="true"] {
+  background: var(--ux-danger);
+  border-color: var(--ux-danger);
+  color: #fff;
+}
+
+/* ==========================================================================
+   Lucian UX/UI Prompt #219 · Theme Switcher (Circular Reveal / Kinetic Toggle)
+   MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#219
+   ========================================================================== */
+.u219-theme-btn {
+  position: relative;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  color: var(--text);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: 0 4px 12px var(--ux-shadow);
+  transition: all 0.25s var(--ux-ease);
+  flex-shrink: 0;
+}
+.u219-theme-btn:hover {
+  border-color: var(--mint);
+  color: var(--mint);
+  transform: translateY(-2px);
+  box-shadow: 0 8px 20px -6px rgba(0, 209, 143, 0.35);
+}
+.u219-theme-btn svg {
+  width: 19px;
+  height: 19px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: transform 0.5s var(--ux-spring), opacity 0.3s;
+}
+.u219-theme-btn .u219-sun {
+  display: block;
+}
+.u219-theme-btn .u219-moon {
+  display: none;
+}
+:root[data-theme="light"] .u219-theme-btn .u219-sun {
+  display: none;
+}
+:root[data-theme="light"] .u219-theme-btn .u219-moon {
+  display: block;
+  transform: rotate(360deg);
+}
+
+/* All FinTrack Light & Dark surface themes live exclusively in apple-design.css */
+
+/* ==========================================================================
+   Lucian UX/UI Prompt #008 · Copy button that turns into a checkmark & gleam
+   MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#008
+   ========================================================================== */
+.u008-copy-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  background: var(--card);
+  border: 1px solid var(--line);
+  padding: 4px 10px;
+  border-radius: 99px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text);
+  transition: all 0.25s var(--ux-ease);
+  overflow: visible;
+}
+.u008-copy-btn:hover {
+  border-color: var(--mint);
+  color: var(--mint);
+  background: var(--mint-dim);
+}
+.u008-copy-btn .u008-ok-icon { display: none; color: var(--mint); }
+.u008-copy-btn.is-copied {
+  border-color: var(--mint);
+  color: var(--mint);
+  background: var(--mint-dim);
+}
+.u008-copy-btn.is-copied .u008-cp-icon { display: none; }
+.u008-copy-btn.is-copied .u008-ok-icon { display: inline-block; animation: u008Pop 0.35s var(--ux-spring); }
+@keyframes u008Pop { from { transform: scale(0.5); } to { transform: scale(1); } }
+.u008-copy-btn::after {
+  content: 'Đã sao chép!';
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 50%;
+  transform: translateX(-50%) translateY(4px);
+  background: var(--surface);
+  color: var(--mint);
+  border: 1px solid var(--mint);
+  padding: 3px 8px;
+  border-radius: 6px;
+  font-size: 10.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transition: all 0.25s var(--ux-spring);
+  box-shadow: 0 6px 16px -4px rgba(0, 209, 143, 0.3);
+}
+.u008-copy-btn.is-copied::after {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
+/* ==========================================================================
+   Lucian UX/UI Prompt #013 · Stretchy switch with elastic squash & stretch
+   MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#013
+   ========================================================================== */
+.u013-sw {
+  position: relative;
+  width: 46px;
+  height: 25px;
+  border-radius: 999px;
+  background: var(--ux-surface-3);
+  border: 1px solid var(--line);
+  cursor: pointer;
+  touch-action: none;
+  transition: background-color 0.25s var(--ux-ease), border-color 0.25s var(--ux-ease);
+  display: inline-block;
+  vertical-align: middle;
+}
+.u013-sw.is-on {
+  background: var(--mint);
+  border-color: var(--mint);
+}
+.u013-knob {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 19px;
+  height: 19px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 2px 6px rgba(0,0,0,0.22);
+  transform: translateX(0) scaleX(1);
+  transform-origin: left center;
+  transition: transform 0.28s var(--ux-spring), background-color 0.2s;
+}
+.u013-sw.is-on .u013-knob {
+  transform: translateX(21px) scaleX(1);
+  transform-origin: right center;
+  background: #FFFFFF;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .u013-sw.is-stretch .u013-knob {
+    transform: translateX(0) scaleX(1.32);
+  }
+  .u013-sw.is-on.is-stretch .u013-knob {
+    transform: translateX(21px) scaleX(1.32);
+  }
+}
+
+/* ==========================================================================
+   Lucian UX/UI Prompt #003 · Hold to confirm / delete button
+   MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#003
+   ========================================================================== */
+.u003-hold-btn {
+  position: relative;
+  overflow: hidden;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  transition: transform 0.15s;
+}
+.u003-hold-btn:active {
+  transform: scale(0.98);
+}
+.u003-hold-progress {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  background: var(--red);
+  opacity: 0.22;
+  pointer-events: none;
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform 0.08s linear;
+}
+.u003-hold-btn.holding .u003-hold-progress {
+  transition: transform 1.4s linear;
+  transform: scaleX(1);
+}
+
+/* ==========================================================================
+   Lucian UX/UI Prompt #001 · Liquid Glass Button Effect
+   MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#001
+   ========================================================================== */
+.btn-liquid {
+  position: relative;
+  overflow: hidden;
+}
+.btn-liquid::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 55%;
+  height: 100%;
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,0.28), transparent);
+  transform: translateX(-220%) skewX(-20deg);
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .btn-liquid::before {
+    transition: transform 0.6s ease;
+  }
+  .btn-liquid:hover::before {
+    transform: translateX(320%) skewX(-20deg);
+  }
+}
