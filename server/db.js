@@ -1,5 +1,6 @@
 const fs = require('fs');
 const path = require('path');
+const crypto = require('crypto');
 const bcrypt = require('bcryptjs');
 const { Pool } = require('pg');
 
@@ -26,132 +27,13 @@ function ensureDataDir() {
   }
 }
 
-// Default seed password: "password123"
-const defaultHashedPassword = bcrypt.hashSync("password123", 10);
-
+// Clean initial state — no hardcoded demo account or default password
 const defaultDbState = {
-  users: [
-    {
-      id: "u_demo_user_01",
-      email: "demo@dongbank.vn",
-      password_hash: defaultHashedPassword,
-      full_name: "Khách hàng Đồng Bank",
-      account_number: "8888 6868 9999",
-      balance: 0,
-      phone: "0908889999",
-      role: "user",
-      created_at: new Date("2026-01-01").toISOString()
-    }
-  ],
+  users: [],
   transactions: [],
-  goalJars: [
-    {
-      id: "jar_emergency_01",
-      user_id: "u_demo_user_01",
-      name: "Quỹ Dự phòng Khẩn cấp 6 Tháng",
-      target_amount: 150000000,
-      current_amount: 47835000,
-      deadline: "2026-12-31",
-      category: "Dự phòng",
-      color: "#F59E0B",
-      icon: "shield",
-      status: "active",
-      created_at: new Date("2026-01-10").toISOString()
-    },
-    {
-      id: "jar_macbook_02",
-      user_id: "u_demo_user_01",
-      name: "Nâng cấp MacBook Pro M4 Max",
-      target_amount: 55000000,
-      current_amount: 32500000,
-      deadline: "2026-11-30",
-      category: "Công việc",
-      color: "#10B981",
-      icon: "laptop",
-      status: "active",
-      created_at: new Date("2026-02-01").toISOString()
-    },
-    {
-      id: "jar_travel_03",
-      user_id: "u_demo_user_01",
-      name: "Du lịch Trải nghiệm Tokyo & Kyoto",
-      target_amount: 40000000,
-      current_amount: 18000000,
-      deadline: "2027-03-20",
-      category: "Trải nghiệm",
-      color: "#6366F1",
-      icon: "plane",
-      status: "active",
-      created_at: new Date("2026-03-01").toISOString()
-    }
-  ],
-  recurringBills: [
-    {
-      id: "bill_rent_01",
-      user_id: "u_demo_user_01",
-      title: "Tiền thuê căn hộ cao cấp Vinhomes",
-      category: "Nhà ở",
-      amount: 15000000,
-      billing_day: 5,
-      frequency: "monthly",
-      status: "pending",
-      auto_create_tx: true,
-      last_paid_at: null,
-      created_at: new Date("2026-01-01").toISOString()
-    },
-    {
-      id: "bill_internet_02",
-      user_id: "u_demo_user_01",
-      title: "Gói cước Internet Cáp quang FPT & K+",
-      category: "Hóa đơn",
-      amount: 450000,
-      billing_day: 12,
-      frequency: "monthly",
-      status: "pending",
-      auto_create_tx: true,
-      last_paid_at: null,
-      created_at: new Date("2026-01-01").toISOString()
-    },
-    {
-      id: "bill_gym_03",
-      user_id: "u_demo_user_01",
-      title: "Hội viên California Fitness & Yoga",
-      category: "Sức khỏe",
-      amount: 1200000,
-      billing_day: 20,
-      frequency: "monthly",
-      status: "pending",
-      auto_create_tx: true,
-      last_paid_at: null,
-      created_at: new Date("2026-01-01").toISOString()
-    },
-    {
-      id: "bill_insurance_04",
-      user_id: "u_demo_user_01",
-      title: "Bảo hiểm Chăm sóc Sức khỏe Toàn diện",
-      category: "Y tế & Bảo hiểm",
-      amount: 2500000,
-      billing_day: 25,
-      frequency: "monthly",
-      status: "pending",
-      auto_create_tx: true,
-      last_paid_at: null,
-      created_at: new Date("2026-01-01").toISOString()
-    }
-  ],
-  gamificationProfiles: [
-    {
-      user_id: "u_demo_user_01",
-      tree_level: 2,
-      current_exp: 340,
-      streak_days: 5,
-      last_checkin_at: new Date().toISOString().split('T')[0],
-      achievements: [
-        { id: "first_budget_plan", name: "Nhà hoạch định Tài ba", icon: "✦", unlocked_at: new Date("2026-10-01").toISOString() },
-        { id: "streak_3_days", name: "Chuỗi 3 ngày Kỷ luật", icon: "🔥", unlocked_at: new Date("2026-10-15").toISOString() }
-      ]
-    }
-  ]
+  goalJars: [],
+  recurringBills: [],
+  gamificationProfiles: []
 };
 
 // 7 Sample Demo Transactions for manual on-demand seeding
@@ -372,67 +254,9 @@ async function testConnection(connectionString) {
   }
 }
 
-// Initialize user upon connection with balance 0
-async function seedPostgresIfEmpty(client) {
-  const countRes = await client.query('SELECT count(*) as count FROM users');
-  const userCount = parseInt(countRes.rows[0].count, 10);
-  if (userCount === 0) {
-    console.log("🌱 Khởi tạo tài khoản demo bắt đầu từ con số 0...");
-    const u = defaultDbState.users[0];
-    await client.query(
-      `INSERT INTO users (id, email, password_hash, full_name, account_number, balance, phone, role)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8) ON CONFLICT (id) DO UPDATE SET full_name = $4, balance = 0`,
-      [u.id, u.email, u.password_hash, u.full_name, u.account_number, 0, u.phone, u.role]
-    );
-    console.log("✅ Đã khởi tạo người dùng demo thành công (Số dư: 0₫, 0 giao dịch)!");
-  }
-
-  // Seed goal jars if empty
-  try {
-    const jarsRes = await client.query('SELECT count(*) as count FROM goal_jars');
-    if (parseInt(jarsRes.rows[0].count, 10) === 0) {
-      for (const j of defaultDbState.goalJars) {
-        await client.query(
-          `INSERT INTO goal_jars (id, user_id, name, target_amount, current_amount, deadline, category, color, icon, status)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) ON CONFLICT (id) DO NOTHING`,
-          [j.id, j.user_id, j.name, j.target_amount, j.current_amount, j.deadline, j.category, j.color, j.icon, j.status]
-        );
-      }
-    }
-  } catch (e) {
-    console.warn("⚠️ Không thể seed goal_jars ban đầu:", e.message);
-  }
-
-  // Seed recurring bills if empty
-  try {
-    const billsRes = await client.query('SELECT count(*) as count FROM recurring_bills');
-    if (parseInt(billsRes.rows[0].count, 10) === 0) {
-      for (const b of defaultDbState.recurringBills) {
-        await client.query(
-          `INSERT INTO recurring_bills (id, user_id, title, category, amount, billing_day, frequency, status, auto_create_tx)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) ON CONFLICT (id) DO NOTHING`,
-          [b.id, b.user_id, b.title, b.category, b.amount, b.billing_day, b.frequency, b.status, b.auto_create_tx]
-        );
-      }
-    }
-  } catch (e) {
-    console.warn("⚠️ Không thể seed recurring_bills ban đầu:", e.message);
-  }
-
-  // Seed gamification profile if empty
-  try {
-    const profRes = await client.query('SELECT count(*) as count FROM gamification_profiles');
-    if (parseInt(profRes.rows[0].count, 10) === 0) {
-      const gp = defaultDbState.gamificationProfiles[0];
-      await client.query(
-        `INSERT INTO gamification_profiles (user_id, tree_level, current_exp, streak_days, last_checkin_at, achievements)
-         VALUES ($1, $2, $3, $4, $5, $6) ON CONFLICT (user_id) DO NOTHING`,
-        [gp.user_id, gp.tree_level, gp.current_exp, gp.streak_days, gp.last_checkin_at, JSON.stringify(gp.achievements)]
-      );
-    }
-  } catch (e) {
-    console.warn("⚠️ Không thể seed gamification_profiles ban đầu:", e.message);
-  }
+// Security policy: Do not auto-seed any demo account; users must register their own account.
+async function seedPostgresIfEmpty() {
+  return;
 }
 
 // Initialize PostgreSQL Pool
@@ -721,9 +545,9 @@ async function savePasswordResetToken(userId, token) {
 
 async function createUser({ email, password, fullName, phone }) {
   const normEmail = email.toLowerCase().trim();
-  const passwordHash = await bcrypt.hash(password, 10);
-  const id = "u_" + Date.now();
-  const accountNumber = "8888 " + Math.floor(1000 + Math.random() * 9000) + " " + Math.floor(1000 + Math.random() * 9000);
+  const passwordHash = await bcrypt.hash(password, 12);
+  const id = "u_" + crypto.randomUUID();
+  const accountNumber = "8888 " + crypto.randomInt(1000, 10000) + " " + crypto.randomInt(1000, 10000);
   const initialBalance = 0; // Tài khoản đăng ký mới luôn bắt đầu từ con số 0!
 
   if (pgPool) {
@@ -827,7 +651,7 @@ async function getIndexPerformance(userId) {
         `EXPLAIN ANALYZE SELECT * FROM transactions 
          WHERE user_id = $1 AND type = 'expense' AND category = 'Ăn uống' AND date >= '2026-01-01' 
          ORDER BY date DESC LIMIT 20`,
-        [userId || 'u_demo_user_01']
+        [userId]
       );
       explainPlan = explainRes.rows.map(r => r['QUERY PLAN']);
     } catch (e) {

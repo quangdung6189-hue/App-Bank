@@ -1,6 +1,7 @@
 require('dotenv').config();
 const express = require('express');
 const cors = require('cors');
+const crypto = require('crypto');
 const jwt = require('jsonwebtoken');
 const bcrypt = require('bcryptjs');
 const path = require('path');
@@ -12,13 +13,87 @@ const app = express();
 app.disable('x-powered-by');
 
 const PORT = process.env.PORT || 8888;
-const JWT_SECRET = process.env.JWT_SECRET || 'dong_bank_jwt_secret_super_secure_key_2026';
+const IS_PRODUCTION = process.env.NODE_ENV === 'production' || Boolean(process.env.VERCEL);
+const DEFAULT_DEV_JWT = 'dong_bank_jwt_secret_super_secure_key_2026';
+const HAS_STRONG_JWT_SECRET = Boolean(
+  process.env.JWT_SECRET &&
+  process.env.JWT_SECRET !== DEFAULT_DEV_JWT &&
+  process.env.JWT_SECRET.length >= 16
+);
+const JWT_SECRET = process.env.JWT_SECRET || DEFAULT_DEV_JWT;
 const JWT_RESET_SECRET = process.env.JWT_RESET_SECRET || `${JWT_SECRET}::password_reset_v1`;
 const ROOT_DIR = path.join(__dirname, '..');
 
+// Pre-computed dummy bcrypt hash to normalize login response timing for non-existent emails
+const DUMMY_BCRYPT_HASH = bcrypt.hashSync(crypto.randomBytes(24).toString('hex'), 12);
+
+// Server-side JTI revocation store (invalidates JWTs immediately on logout)
+const revokedTokens = new Map(); // jti -> expiresAtMs
+const revokeCleanup = setInterval(() => {
+  const now = Date.now();
+  for (const [jti, expMs] of revokedTokens.entries()) {
+    if (expMs <= now) revokedTokens.delete(jti);
+  }
+}, 10 * 60 * 1000);
+if (revokeCleanup.unref) revokeCleanup.unref();
+
+function revokeToken(decoded) {
+  if (!decoded || !decoded.jti) return;
+  const expMs = decoded.exp ? decoded.exp * 1000 : Date.now() + 24 * 60 * 60 * 1000;
+  revokedTokens.set(decoded.jti, expMs);
+}
+
+function isTokenRevoked(jti) {
+  if (!jti) return false;
+  const expMs = revokedTokens.get(jti);
+  if (!expMs) return false;
+  if (expMs <= Date.now()) {
+    revokedTokens.delete(jti);
+    return false;
+  }
+  return true;
+}
+
+// Per-account failed login lockout (5 consecutive failures -> 15 min temporary lock)
+const LOGIN_LOCK_MAX_ATTEMPTS = 5;
+const LOGIN_LOCK_WINDOW_MS = 15 * 60 * 1000;
+const loginFailures = new Map(); // normEmail -> { count, lockedUntil, lastAttemptAt }
+const lockoutCleanup = setInterval(() => {
+  const now = Date.now();
+  for (const [email, rec] of loginFailures.entries()) {
+    if (now - rec.lastAttemptAt > LOGIN_LOCK_WINDOW_MS && (!rec.lockedUntil || rec.lockedUntil <= now)) {
+      loginFailures.delete(email);
+    }
+  }
+}, 5 * 60 * 1000);
+if (lockoutCleanup.unref) lockoutCleanup.unref();
+
+function getAccountLockRemainingSec(normEmail) {
+  const rec = loginFailures.get(normEmail);
+  if (!rec || !rec.lockedUntil) return 0;
+  const diff = rec.lockedUntil - Date.now();
+  if (diff <= 0) {
+    loginFailures.delete(normEmail);
+    return 0;
+  }
+  return Math.ceil(diff / 1000);
+}
+
+function recordFailedLogin(normEmail) {
+  const now = Date.now();
+  const prev = loginFailures.get(normEmail);
+  const count = prev && (now - prev.lastAttemptAt < LOGIN_LOCK_WINDOW_MS) ? prev.count + 1 : 1;
+  const lockedUntil = count >= LOGIN_LOCK_MAX_ATTEMPTS ? now + LOGIN_LOCK_WINDOW_MS : 0;
+  loginFailures.set(normEmail, { count, lockedUntil, lastAttemptAt: now });
+}
+
+function clearFailedLogins(normEmail) {
+  loginFailures.delete(normEmail);
+}
+
 // Kiểm tra bảo mật JWT Secret trên môi trường Production
-if (process.env.NODE_ENV === 'production' && (!process.env.JWT_SECRET || process.env.JWT_SECRET === 'dong_bank_jwt_secret_super_secure_key_2026')) {
-  console.warn('⚠️ CẢNH BÁO BẢO MẬT: JWT_SECRET đang sử dụng khóa mặc định trên môi trường Production! Cần thiết lập biến môi trường JWT_SECRET với khóa bảo mật cao tối thiểu 32 ký tự.');
+if (IS_PRODUCTION && !HAS_STRONG_JWT_SECRET) {
+  console.error('⚠️ CẢNH BÁO BẢO MẬT: Cần thiết lập biến môi trường JWT_SECRET (tối thiểu 16 ký tự, khác khóa mặc định) trên Production!');
 }
 
 const allowedOrigins = process.env.CORS_ORIGIN 
@@ -60,8 +135,8 @@ app.use((req, res, next) => {
   res.setHeader('Content-Security-Policy', "object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'");
 
   const isHttps = req.secure || req.headers['x-forwarded-proto'] === 'https';
-  if (isHttps || process.env.NODE_ENV === 'production') {
-    res.setHeader('Strict-Transport-Security', 'max-age=300; includeSubDomains');
+  if (isHttps || IS_PRODUCTION) {
+    res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
   }
 
   if (req.path.startsWith('/api/')) {
@@ -136,8 +211,12 @@ app.use((req, res, next) => {
 // Rate Limiter bảo vệ toàn diện các endpoint /api/
 app.use('/api/', apiLimiter);
 
-// Authentication Middleware (Kiểm tra chữ ký HS256 & chống Token Confusion)
+// Authentication Middleware (Kiểm tra chữ ký HS256, chống Token Confusion & từ chối token đã đăng xuất)
 function authMiddleware(req, res, next) {
+  if (IS_PRODUCTION && !HAS_STRONG_JWT_SECRET) {
+    return res.status(503).json({ success: false, message: 'Hệ thống đang bảo trì cấu hình bảo mật.' });
+  }
+
   const authHeader = req.headers.authorization;
   if (!authHeader || !authHeader.startsWith('Bearer ')) {
     return res.status(401).json({ success: false, message: 'Vui lòng đăng nhập để tiếp tục' });
@@ -150,8 +229,8 @@ function authMiddleware(req, res, next) {
 
   try {
     const decoded = jwt.verify(token, JWT_SECRET, { algorithms: ['HS256'] });
-    if (!decoded || !decoded.id || decoded.type === 'password_reset') {
-      return res.status(401).json({ success: false, message: 'Loại mã xác thực không hợp lệ cho phiên đăng nhập' });
+    if (!decoded || !decoded.id || decoded.type !== 'access' || isTokenRevoked(decoded.jti)) {
+      return res.status(401).json({ success: false, message: 'Phiên đăng nhập đã hết hiệu lực, vui lòng đăng nhập lại' });
     }
     req.user = decoded;
     next();
@@ -196,10 +275,32 @@ function validateDate(dateStr) {
 // ==================== AUTHENTICATION ROUTES ====================
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+const BLOCKED_LEGACY_DEMO_EMAILS = new Set(['demo@dongbank.vn']);
+const COMMON_WEAK_PASSWORDS = new Set([
+  'password', 'password123', '12345678', '123456789', '1234567890',
+  'qwerty123', 'admin123', 'abc12345', 'iloveyou1', 'fintrack123'
+]);
+
+function validateStrongPassword(password) {
+  if (typeof password !== 'string' || password.length < 8 || password.length > 128) {
+    return 'Mật khẩu phải từ 8 đến 128 ký tự';
+  }
+  if (!/[A-Za-z]/.test(password) || !/\d/.test(password)) {
+    return 'Mật khẩu cần có ít nhất 1 chữ cái và 1 chữ số';
+  }
+  if (COMMON_WEAK_PASSWORDS.has(password.toLowerCase())) {
+    return 'Mật khẩu quá phổ biến, vui lòng chọn mật khẩu mạnh hơn';
+  }
+  return null;
+}
 
 // POST /api/auth/register
 app.post('/api/auth/register', authLimiter, async (req, res, next) => {
   try {
+    if (IS_PRODUCTION && !HAS_STRONG_JWT_SECRET) {
+      return res.status(503).json({ success: false, message: 'Hệ thống đang bảo trì cấu hình bảo mật.' });
+    }
+
     const { email, password, fullName, phone } = req.body || {};
     if (!email || !password || !fullName) {
       return res.status(400).json({ success: false, message: 'Vui lòng điền đầy đủ họ tên, email và mật khẩu' });
@@ -210,8 +311,13 @@ app.post('/api/auth/register', authLimiter, async (req, res, next) => {
       return res.status(400).json({ success: false, message: 'Định dạng email không hợp lệ' });
     }
 
-    if (typeof password !== 'string' || password.length < 6 || password.length > 128) {
-      return res.status(400).json({ success: false, message: 'Mật khẩu phải từ 6 đến 128 ký tự để đảm bảo an toàn' });
+    if (BLOCKED_LEGACY_DEMO_EMAILS.has(normEmail)) {
+      return res.status(400).json({ success: false, message: 'Email này không thể sử dụng. Vui lòng đăng ký bằng email cá nhân của bạn' });
+    }
+
+    const pwError = validateStrongPassword(password);
+    if (pwError) {
+      return res.status(400).json({ success: false, message: pwError });
     }
 
     const cleanFullName = sanitizeInput(fullName).slice(0, 80);
@@ -223,19 +329,19 @@ app.post('/api/auth/register', authLimiter, async (req, res, next) => {
 
     const existing = await db.findUserByEmail(normEmail);
     if (existing) {
-      return res.status(400).json({ success: false, message: 'Email này đã được đăng ký tài khoản tại Đồng Bank' });
+      return res.status(409).json({ success: false, message: 'Email này đã được đăng ký tài khoản' });
     }
 
     const user = await db.createUser({ email: normEmail, password, fullName: cleanFullName, phone: cleanPhone });
     const token = jwt.sign(
-      { id: user.id, email: user.email, name: user.full_name, type: 'access' },
+      { id: user.id, email: user.email, name: user.full_name, type: 'access', jti: crypto.randomUUID() },
       JWT_SECRET,
-      { algorithm: 'HS256', expiresIn: '7d' }
+      { algorithm: 'HS256', expiresIn: '24h' }
     );
 
     res.status(201).json({
       success: true,
-      message: 'Đăng ký tài khoản Đồng Bank thành công!',
+      message: 'Đăng ký tài khoản FinTrack thành công!',
       token,
       user
     });
@@ -248,26 +354,49 @@ app.post('/api/auth/register', authLimiter, async (req, res, next) => {
 // POST /api/auth/login
 app.post('/api/auth/login', authLimiter, async (req, res, next) => {
   try {
+    if (IS_PRODUCTION && !HAS_STRONG_JWT_SECRET) {
+      return res.status(503).json({ success: false, message: 'Hệ thống đang bảo trì cấu hình bảo mật.' });
+    }
+
     const { email, password } = req.body || {};
     if (!email || !password || typeof password !== 'string' || password.length > 128) {
       return res.status(400).json({ success: false, message: 'Vui lòng nhập email và mật khẩu hợp lệ' });
     }
 
     const normEmail = String(email).trim().toLowerCase();
+    if (BLOCKED_LEGACY_DEMO_EMAILS.has(normEmail)) {
+      return res.status(403).json({ success: false, message: 'Tài khoản dùng thử đã bị khóa vì lý do bảo mật. Vui lòng tạo tài khoản mới.' });
+    }
+
+    const lockRemaining = getAccountLockRemainingSec(normEmail);
+    if (lockRemaining > 0) {
+      res.setHeader('Retry-After', lockRemaining);
+      return res.status(429).json({
+        success: false,
+        message: `Tài khoản tạm khóa do nhập sai nhiều lần. Vui lòng thử lại sau ${Math.ceil(lockRemaining / 60)} phút.`
+      });
+    }
+
     const user = await db.findUserByEmail(normEmail);
     if (!user) {
+      // Constant-time mitigation against email enumeration
+      await bcrypt.compare(password, DUMMY_BCRYPT_HASH);
+      recordFailedLogin(normEmail);
       return res.status(401).json({ success: false, message: 'Email hoặc mật khẩu không chính xác' });
     }
 
     const match = await bcrypt.compare(password, user.password_hash);
     if (!match) {
+      recordFailedLogin(normEmail);
       return res.status(401).json({ success: false, message: 'Email hoặc mật khẩu không chính xác' });
     }
 
+    clearFailedLogins(normEmail);
+
     const token = jwt.sign(
-      { id: user.id, email: user.email, name: user.full_name, type: 'access' },
+      { id: user.id, email: user.email, name: user.full_name, type: 'access', jti: crypto.randomUUID() },
       JWT_SECRET,
-      { algorithm: 'HS256', expiresIn: '7d' }
+      { algorithm: 'HS256', expiresIn: '24h' }
     );
     const { password_hash, ...safeUser } = user;
 
@@ -283,10 +412,20 @@ app.post('/api/auth/login', authLimiter, async (req, res, next) => {
   }
 });
 
-// POST /api/auth/logout (Xóa sạch bộ nhớ phiên làm việc theo chuẩn Clear-Site-Data)
+// POST /api/auth/logout (Thu hồi JTI phía server + xóa bộ nhớ phiên làm việc)
 app.post('/api/auth/logout', (req, res) => {
+  const authHeader = req.headers.authorization;
+  if (authHeader && authHeader.startsWith('Bearer ')) {
+    const token = authHeader.split(' ')[1];
+    try {
+      const decoded = jwt.verify(token, JWT_SECRET, { algorithms: ['HS256'] });
+      revokeToken(decoded);
+    } catch (_) {
+      // Token already invalid/expired
+    }
+  }
   res.setHeader('Clear-Site-Data', '"cache", "cookies"');
-  res.json({ success: true, message: 'Đã đăng xuất và xóa sạch phiên làm việc an toàn' });
+  res.json({ success: true, message: 'Đã đăng xuất và thu hồi phiên làm việc an toàn' });
 });
 
 // POST /api/auth/forgot-password (Yêu cầu khôi phục mật khẩu)
@@ -795,8 +934,11 @@ app.get('/api/system/db-status', async (req, res) => {
 // Bảo mật cấp ngân hàng: Không tiếp nhận chuỗi kết nối Database từ Client.
 // Mọi thông tin cấu hình được lưu trữ và mã hóa an toàn trong file .env trên Server.
 
-// POST /api/system/seed-demo (Nạp dữ liệu giao dịch mẫu)
+// POST /api/system/seed-demo (Chỉ cho phép trên môi trường dev/sandbox)
 app.post('/api/system/seed-demo', authMiddleware, txLimiter, async (req, res) => {
+  if (IS_PRODUCTION && !process.env.ENABLE_SANDBOX) {
+    return res.status(403).json({ success: false, message: 'Tính năng nạp dữ liệu mẫu bị tắt trên môi trường Production' });
+  }
   try {
     const resSeed = await db.seedSampleData(req.user.id);
     res.json({

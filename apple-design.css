@@ -1295,6 +1295,36 @@ input:-webkit-autofill, input:-webkit-autofill:hover, input:-webkit-autofill:foc
 }
 :root[data-theme="dark"] .ft-applied-pill { color: #34D399; }
 
+/* Password Strength Meter in Register Form */
+.ft-pw-meter {
+  margin-top: 7px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.ft-pw-bars {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 5px;
+}
+.ft-pw-bars span {
+  height: 4px;
+  border-radius: 999px;
+  background: var(--line);
+  transition: background-color 0.2s ease;
+}
+.ft-pw-meter[data-level="1"] .ft-pw-bars span:nth-child(1) { background: var(--coral); }
+.ft-pw-meter[data-level="2"] .ft-pw-bars span:nth-child(-n+2) { background: #F59E0B; }
+.ft-pw-meter[data-level="3"] .ft-pw-bars span { background: #10B981; }
+.ft-pw-hint {
+  font-size: 0.72rem;
+  color: var(--muted);
+}
+.ft-pw-meter[data-level="1"] .ft-pw-hint { color: var(--coral); }
+.ft-pw-meter[data-level="2"] .ft-pw-hint { color: var(--amber); }
+.ft-pw-meter[data-level="3"] .ft-pw-hint { color: var(--mint-dark); }
+:root[data-theme="dark"] .ft-pw-meter[data-level="3"] .ft-pw-hint { color: #34D399; }
+
 .rule-sub-box, .alloc-pool-box, .fund-slider-box, .income-sim-bar, .jar-live-preview, .alloc-cta-bar {
   background: var(--surface-muted); border: 1px solid var(--line);
   box-shadow: none; color: var(--text);

@@ -77,11 +77,11 @@ function createRateLimiter({
   };
 }
 
-// 1. Giới hạn nghiêm ngặt cho API Xác thực / Auth (Chống brute-force mật khẩu & spam OTP)
+// 1. Giới hạn nghiêm ngặt cho API Xác thực / Auth (Chống brute-force mật khẩu & spam đăng ký)
 const authLimiter = createRateLimiter({
   windowMs: 15 * 60 * 1000, // 15 phút
-  max: 20,                  // Tối đa 20 lần thử / 15 phút
-  message: 'Quá nhiều lượt đăng nhập hoặc thử mật khẩu. Vui lòng chờ 15 phút trước khi thử lại.'
+  max: 10,                  // Tối đa 10 lần thử / 15 phút
+  message: 'Quá nhiều lượt thử xác thực. Vui lòng chờ 15 phút trước khi thử lại.'
 });
 
 // 2. Giới hạn cho các API Giao dịch tài chính nhạy cảm (Tạo GD, nạp/rút hũ, trả hóa đơn)
@@ -95,7 +95,7 @@ const txLimiter = createRateLimiter({
 const apiLimiter = createRateLimiter({
   windowMs: 60 * 1000,      // 1 phút
   max: 300,                 // Tối đa 300 requests / phút
-  message: 'Hệ thống Đồng Bank phát hiện lưu lượng truy cập bất thường từ thiết bị của bạn. Vui lòng thử lại sau.'
+  message: 'Hệ thống FinTrack phát hiện lưu lượng truy cập bất thường từ thiết bị của bạn. Vui lòng thử lại sau.'
 });
 
 module.exports = {
