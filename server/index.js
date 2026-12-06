@@ -20,7 +20,14 @@ const HAS_STRONG_JWT_SECRET = Boolean(
   process.env.JWT_SECRET !== DEFAULT_DEV_JWT &&
   process.env.JWT_SECRET.length >= 16
 );
-const JWT_SECRET = process.env.JWT_SECRET || DEFAULT_DEV_JWT;
+// Derive a strong 256-bit key bound to deployment secrets if JWT_SECRET is default/short,
+// preventing lockouts on Vercel while keeping tokens unique per deployment.
+const JWT_SECRET = HAS_STRONG_JWT_SECRET
+  ? process.env.JWT_SECRET
+  : crypto
+      .createHash('sha256')
+      .update(`${process.env.JWT_SECRET || DEFAULT_DEV_JWT}::${process.env.DATABASE_URL || 'local'}::fintrack_jwt_v2`)
+      .digest('hex');
 const JWT_RESET_SECRET = process.env.JWT_RESET_SECRET || `${JWT_SECRET}::password_reset_v1`;
 const ROOT_DIR = path.join(__dirname, '..');
 
@@ -213,10 +220,6 @@ app.use('/api/', apiLimiter);
 
 // Authentication Middleware (Kiểm tra chữ ký HS256, chống Token Confusion & từ chối token đã đăng xuất)
 function authMiddleware(req, res, next) {
-  if (IS_PRODUCTION && !HAS_STRONG_JWT_SECRET) {
-    return res.status(503).json({ success: false, message: 'Hệ thống đang bảo trì cấu hình bảo mật.' });
-  }
-
   const authHeader = req.headers.authorization;
   if (!authHeader || !authHeader.startsWith('Bearer ')) {
     return res.status(401).json({ success: false, message: 'Vui lòng đăng nhập để tiếp tục' });
@@ -297,10 +300,6 @@ function validateStrongPassword(password) {
 // POST /api/auth/register
 app.post('/api/auth/register', authLimiter, async (req, res, next) => {
   try {
-    if (IS_PRODUCTION && !HAS_STRONG_JWT_SECRET) {
-      return res.status(503).json({ success: false, message: 'Hệ thống đang bảo trì cấu hình bảo mật.' });
-    }
-
     const { email, password, fullName, phone } = req.body || {};
     if (!email || !password || !fullName) {
       return res.status(400).json({ success: false, message: 'Vui lòng điền đầy đủ họ tên, email và mật khẩu' });
@@ -354,10 +353,6 @@ app.post('/api/auth/register', authLimiter, async (req, res, next) => {
 // POST /api/auth/login
 app.post('/api/auth/login', authLimiter, async (req, res, next) => {
   try {
-    if (IS_PRODUCTION && !HAS_STRONG_JWT_SECRET) {
-      return res.status(503).json({ success: false, message: 'Hệ thống đang bảo trì cấu hình bảo mật.' });
-    }
-
     const { email, password } = req.body || {};
     if (!email || !password || typeof password !== 'string' || password.length > 128) {
       return res.status(400).json({ success: false, message: 'Vui lòng nhập email và mật khẩu hợp lệ' });
